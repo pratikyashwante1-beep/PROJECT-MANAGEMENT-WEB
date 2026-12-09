@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Project Management Website</title>
+<meta name="claude:search" content="A business project management website with a portfolio dashboard, budget tracking, project health, kanban board, project list and team workload view. People create projects of different scales, assign tasks to members, set priorities and due dates, and drag tasks between stages. Also known as a task tracker.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#172033;--mute:#596579;--line:#dfe3e9;--nav:#111c30;--navink:#e8ecf4;--acc:#1f4fbf;--high:#c2364b;--med:#b87400;--low:#3d7d4e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f141d;--card:#181f2b;--ink:#e6eaf2;--mute:#9aa6b8;--line:#2c3545;--nav:#0a101c;--acc:#7aa2ff;--high:#f06b7e;--med:#e8a93c;--low:#6cbf80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f141d;--card:#181f2b;--ink:#e6eaf2;--mute:#9aa6b8;--line:#2c3545;--nav:#0a101c;--acc:#7aa2ff;--high:#f06b7e;--med:#e8a93c;--low:#6cbf80;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3{font-weight:600;margin:0}h2{font-size:22px}h3{font-size:15px}
+header{background:var(--nav);color:var(--navink);padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{margin-right:auto;font-size:24px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:none;border:0;color:var(--navink)}
+nav button[aria-current=page]{background:#ffffff1f;box-shadow:inset 3px 0 #7aa2ff}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 11px}
+button{cursor:pointer;font-weight:600}.pri{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{max-width:1200px;margin:auto;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}.bar h2{margin-right:auto}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:20px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.big{font-size:28px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.mute{color:var(--mute);font-size:13px}
+.track{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0}.track i{display:block;height:100%;background:var(--acc)}
+.board{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{border-top:4px solid var(--nav);padding-top:8px;min-height:240px}.col.over{background:var(--line)}
+.task{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--low);border-radius:6px;padding:10px;margin-top:8px;cursor:grab;overflow-wrap:anywhere}
+.task.High{border-left-color:var(--high)}.task.Medium{border-left-color:var(--med)}
+.task select,.task button{font-size:12px;padding:3px 6px}.late{color:var(--high);font-weight:600}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(440px,92vw)}
+dialog::backdrop{background:#0008}
+dialog label{display:block;margin:8px 0;font-weight:600}dialog label>*{display:block;width:100%;font-weight:400}
+table{width:100%;border-collapse:collapse;min-width:640px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-size:13px}.scroll{overflow-x:auto;margin-bottom:20px}
+.h{font-weight:600;color:var(--low)}.h.bad{color:var(--high)}
+@media(min-width:900px){body{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}header{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:22px 14px}header h1{margin:0 0 16px;font-size:21px;line-height:1.2}nav{flex-direction:column}nav button{text-align:left}main{width:100%}}
+.box{border-radius:6px;padding:18px}.task{border-left-width:3px}.col{border-top:2px solid var(--line)}td{font-variant-numeric:tabular-nums}tr:hover td{background:var(--bg)}
+</style>
+</head>
+<body>
+<header><h1>Project Management Website</h1><nav id="nav"></nav></header>
+<main id="app"></main>
+<dialog id="dlg"><form id="form" method="dialog"></form></dialog>
+<script>
+const KEY='pmw-v2',STAGES=['To do','In progress','Testing','Review','Done'];
+const day=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('en-CA')};
+const hours=id=>db.tasks.filter(t=>t.project==id).reduce((a,t)=>a+Number(t.hours||0),0);
+const left=d=>{if(!d)return'not set';const n=Math.round((new Date(d)-new Date(day(0)))/864e5);return d+(n<0?` (${-n} days past)`:` (${n} days left)`)};
+const TIPS={Board:'Drag a card to another column, or use its stage menu, to update progress. Create a project before adding tasks.',Projects:'Add one entry per project. Update the amount spent regularly so the health label stays accurate.',Team:'Add everyone who will receive tasks. Open task counts show who is overloaded.'};
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!db.tasks)db={members:[],projects:[],tasks:[],log:[]};
+let view='Dashboard',q='',pf='',armed='';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const find=(t,id)=>db[t].find(x=>x.id==id);
+const nextId=t=>Math.max(0,...db[t].map(x=>x.id))+1;
+const late=t=>t.status!=='Done'&&t.due&&t.due<day(0);
+function save(msg){if(msg){db.log.unshift({msg,at:new Date().toLocaleString()});db.log.length=Math.min(db.log.length,8)}try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}render()}
+const opts=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}"${v==sel?' selected':''}>${esc(l)}</option>`).join('');
+const progress=id=>{const t=db.tasks.filter(x=>x.project==id);return t.length?Math.round(100*t.filter(x=>x.status==='Done').length/t.length):0};
+const projectCard=p=>`<div class="box"><h3>${esc(p.name)}</h3><div class="mute">${esc(p.client||'No client')}, ${p.scale} project, ${p.phase||'Planning'} phase</div><div>Deadline: ${left(p.due)}<br>Estimated time: ${hours(p.id)} hours</div><div>${health(p)}. Spent ${inr(p.spent)} of ${inr(p.budget)}</div><div class="track"><i style="width:${progress(p.id)}%"></i></div><div class="row"><span>${progress(p.id)}% complete</span><span><button data-a="open" data-id="${p.id}">Open board</button> <button data-a="edit" data-t="projects" data-id="${p.id}">Edit</button> ${del('projects',p.id)}</span></div></div>`;
+const del=(t,id)=>`<button data-a="del" data-t="${t}" data-id="${id}">${armed===t+id?'Confirm delete':'Delete'}</button>`;
+const inr=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+const sum=k=>db.projects.reduce((a,p)=>a+Number(p[k]||0),0);
+const health=p=>{const over=Number(p.spent||0)>Number(p.budget||0),slow=progress(p.id)<100&&((p.due&&p.due<day(0))||db.tasks.some(t=>t.project==p.id&&late(t)));return `<span class="h${over||slow?' bad':''}">${over?'Over budget':slow?'Delayed':progress(p.id)===100?'Completed':'On track'}</span>`};
+const portfolio=()=>`<div class="box scroll"><h3>Project portfolio</h3><table><tr><th>Project</th><th>Client</th><th>Phase</th><th>Estimate</th><th>Deadline</th><th>Progress</th><th>Budget</th><th>Spent</th><th>Health</th></tr>${db.projects.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.client||'')}</td><td>${p.phase||'Planning'}</td><td>${hours(p.id)} h</td><td>${p.due||''}</td><td>${progress(p.id)}%</td><td>${inr(p.budget)}</td><td>${inr(p.spent)}</td><td>${health(p)}</td></tr>`).join('')}</table></div>`;
+const workload=m=>db.tasks.filter(t=>t.member==m.id&&t.status!=='Done').length;
+const head=(title,btn,kind)=>`<div class="bar"><h2>${title}</h2>${btn?`<button class="pri" data-a="new" data-t="${kind}">${btn}</button>`:''}</div>`;
+function cards(){return STAGES.map(s=>{const list=db.tasks.filter(t=>t.status===s&&(!pf||t.project==pf)&&t.title.toLowerCase().includes(q.toLowerCase()));
+return `<section class="col" data-s="${s}"><h3>${s} (${list.length})</h3>${list.map(t=>`<article class="task ${t.priority}" draggable="true" data-id="${t.id}"><b>${esc(t.title)}</b><div class="mute">${esc(find('projects',t.project)?.name||'')}<br>${esc(find('members',t.member)?.name||'Unassigned')}, ${t.priority} priority, ${Number(t.hours||0)} h<br><span class="${late(t)?'late':''}">${late(t)?'Overdue: ':'Due '}${t.due}</span></div><div class="bar" style="margin:6px 0 0"><select data-move="${t.id}" aria-label="Stage">${opts(STAGES.map(x=>[x,x]),t.status)}</select><button data-a="edit" data-t="tasks" data-id="${t.id}">Edit</button>${del('tasks',t.id)}</div></article>`).join('')||'<p class="mute">No tasks here. Drag one in.</p>'}</section>`}).join('')}
+const views={
+
+Dashboard(){const done=db.tasks.filter(t=>t.status==='Done').length,max=Math.max(1,...db.members.map(workload));
+return head('Executive dashboard','Add task','tasks')+`<div class="grid">${[['Total budget',sum('budget')],['Total spent',sum('spent')],['Remaining',sum('budget')-sum('spent')]].map(([l,n])=>`<div class="box"><div class="big">${inr(n)}</div>${l}</div>`).join('')}</div>`+`<div class="grid">${[['Projects',db.projects.length],['Open tasks',db.tasks.length-done],['Completed',done],['Overdue',db.tasks.filter(late).length]].map(([l,n])=>`<div class="box"><div class="big">${n}</div>${l}</div>`).join('')}</div>${portfolio()}<div class="grid"><div class="box"><h3>Team workload</h3>${db.members.map(m=>`<div>${esc(m.name)}: ${workload(m)} open<div class="track"><i style="width:${100*workload(m)/max}%"></i></div></div>`).join('')}</div><div class="box"><h3>Recent activity</h3>${db.log.map(l=>`<div class="row"><span>${esc(l.msg)}</span><span class="mute">${esc(l.at)}</span></div>`).join('')||'<p class="mute">Changes you make appear here.</p>'}</div></div>`},
+Board(){return head('Task board','Add task','tasks')+`<div class="bar"><input id="q" placeholder="Search tasks" value="${esc(q)}"><select id="pf">${opts([['','All projects'],...db.projects.map(p=>[p.id,p.name])],pf)}</select></div><div class="board" id="board">${cards()}</div>`},
+Projects(){return head('Projects','Add project','projects')+`<div class="grid">${db.projects.map(projectCard).join('')||'<div class="box"><h3>Create your first project</h3><p>Your dashboard and task board open once a project exists.</p></div>'}</div>`},
+Team(){return head('Team','Add member','members')+`<div class="grid">${db.members.map(m=>`<div class="box"><h3>${esc(m.name)}</h3><div class="mute">${esc(m.role)}</div><p>${workload(m)} open tasks</p>${del('members',m.id)}</div>`).join('')}</div>`}};
+function render(){const none=!db.projects.length;if(none&&(view==='Dashboard'||view==='Board'))view='Projects';$('#nav').innerHTML=Object.keys(views).filter(v=>!none||v==='Projects'||v==='Team').map(v=>`<button data-a="view" data-id="${v}"${v===view?' aria-current="page"':''}>${v}</button>`).join('');$('#app').innerHTML=(TIPS[view]?`<p class="box mute">${TIPS[view]}</p>`:'')+views[view]()}
+function openForm(kind,id){
+if(kind==='tasks'&&!db.projects.length){view='Projects';return render()}
+const x=find(kind,id)||{},f=(l,n,type='text')=>`<label>${l}<input name="${n}" type="${type}" value="${esc(x[n]??'')}" ${type==='number'?'min="0" ':''}required></label>`;
+const s=(l,n,list)=>`<label>${l}<select name="${n}">${opts(list,x[n])}</select></label>`,same=a=>a.map(v=>[v,v]);
+const body={tasks:()=>f('Task title','title')+s('Project','project',db.projects.map(p=>[p.id,p.name]))+s('Assign to','member',[['','Unassigned'],...db.members.map(m=>[m.id,m.name])])+s('Priority','priority',same(['High','Medium','Low']))+s('Stage','status',same(STAGES))+f('Estimated time (hours)','hours','number')+f('Deadline','due','date'),
+projects:()=>f('Project name','name')+f('Client','client')+f('Budget (₹)','budget','number')+f('Amount spent (₹)','spent','number')+s('Scale','scale',same(['Small','Medium','Large']))+s('Phase','phase',same(['Planning','Development','Testing','Upgrading']))+f('Deadline','due','date'),
+members:()=>f('Name','name')+f('Role','role')}[kind]();
+$('#form').innerHTML=`<h2>${id?'Edit':'New'} ${kind.slice(0,-1)}</h2>${body}<div class="bar"><button class="pri">Save</button><button type="button" data-a="close">Cancel</button></div>`;
+$('#form').onsubmit=()=>{const d=Object.fromEntries(new FormData($('#form')));['project','member'].forEach(k=>{if(d[k])d[k]=+d[k]});
+if(id)Object.assign(x,d);else{db[kind].push({id:nextId(kind),...d});if(kind==='projects'&&db.projects.length===1)view='Dashboard'}
+save(`${id?'Updated':'Added'} ${d.title||d.name}`)};
+$('#dlg').showModal()}
+function move(id,s){const t=find('tasks',id);if(t&&t.status!==s){t.status=s;save(`Moved ${t.title} to ${s}`)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,t,id}=b.dataset;
+if(a==='view'){view=id;armed='';render()}
+if(a==='open'){view='Board';pf=id;q='';render()}
+if(a==='new')openForm(t);
+if(a==='edit')openForm(t,+id);
+if(a==='close')$('#dlg').close();
+if(a==='del'){if(armed!==t+id){armed=t+id;return render()}armed='';const x=find(t,id);db[t]=db[t].filter(y=>y!==x);
+if(t==='projects'){db.tasks=db.tasks.filter(k=>k.project!=id);pf=''}
+if(t==='members')db.tasks.forEach(k=>{if(k.member==id)k.member=''});
+save(`Deleted ${x.title||x.name}`)}});
+document.addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#board').innerHTML=cards()}});
+document.addEventListener('change',e=>{if(e.target.id==='pf'){pf=e.target.value;render()}if(e.target.dataset.move)move(e.target.dataset.move,e.target.value)});
+let drag;
+document.addEventListener('dragstart',e=>{const c=e.target.closest?.('.task');if(c){drag=c.dataset.id;e.dataTransfer.setData('text',drag)}});
+document.addEventListener('dragover',e=>{const c=e.target.closest?.('.col');if(c){e.preventDefault();c.classList.add('over')}});
+document.addEventListener('dragleave',e=>e.target.closest?.('.col')?.classList.remove('over'));
+document.addEventListener('drop',e=>{const c=e.target.closest?.('.col');if(c){e.preventDefault();c.classList.remove('over');move(drag,c.dataset.s)}});
+render();
+try{if(!localStorage.getItem('pmw-welcomed')){localStorage.setItem('pmw-welcomed','1');$('#form').innerHTML='<h2>Welcome, manager</h2><p>Create a project to open your dashboard. Then add your team, assign tasks with estimated time and deadlines, and follow them through testing on the board. Set a project’s phase to Upgrading for later improvements.</p><button class="pri">Get started</button>';$('#dlg').showModal()}}catch(e){}
+</script>
+</body>
+</html>
